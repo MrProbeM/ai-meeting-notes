@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Meeting Notes → Action Items (Demo)</title>
+<meta name="description" content="Paste raw meeting notes and get a summary, decisions, action items with owners and deadlines, risks and open questions. Rule-based demo with labelled sample data by Yeasin Ahammed — runs in your browser, nothing is uploaded.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%234f46e5'/%3E%3Crect x='14' y='10' width='36' height='44' rx='4' fill='%23fff'/%3E%3Crect x='20' y='20' width='24' height='4' rx='2' fill='%234f46e5'/%3E%3Crect x='20' y='29' width='24' height='4' rx='2' fill='%23a5b4fc'/%3E%3Cpath d='M20 42l5 5 10-11' stroke='%2316a34a' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<!-- Google Analytics -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-ZR10JV6SPK"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-ZR10JV6SPK');
+</script>
+<style>
+  :root{
+    --indigo:#4f46e5; --indigo-dark:#3730a3; --indigo-light:#e0e7ff;
+    --ink:#1c1b2e; --muted:#5b5878; --line:#dddaf2;
+    --bg:#f4f4fb; --card:#fff; --amber:#b45309; --amber-bg:#fef3c7;
+    --pos:#15803d; --pos-bg:#dcfce7; --neg:#b91c1c; --neg-bg:#fee2e2;
+    --mid:#92400e; --mid-bg:#fef3c7;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Hind Siliguri","Noto Sans Bengali",sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+  header{background:linear-gradient(120deg,#1e1b4b,var(--indigo-dark) 55%,var(--indigo));color:#fff;padding:26px 20px 22px}
+  .wrap{max-width:1120px;margin:0 auto}
+  .brand{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .logo{width:52px;height:52px;border-radius:14px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+  h1{font-size:28px;line-height:1.15}
+  .subtitle{opacity:.92;font-size:15.5px;margin-top:2px}
+  .demo-badge{margin-left:auto;background:var(--amber-bg);color:var(--amber);font-weight:700;font-size:13px;padding:6px 12px;border-radius:999px;white-space:nowrap}
+  main{padding:20px}
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;align-items:start}
+  @media(max-width:880px){.layout{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:20px}
+  .card h2{font-size:17px;margin-bottom:6px;color:var(--indigo-dark)}
+  .hint{color:var(--muted);font-size:14px;margin-bottom:12px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 4px}
+  .chip{border:1px solid var(--line);background:#eef0fe;color:var(--ink);font:inherit;font-weight:600;font-size:13.5px;padding:8px 12px;border-radius:999px;cursor:pointer;text-align:left}
+  .chip:hover{border-color:var(--indigo)}
+  .chip.active{background:var(--indigo);color:#fff;border-color:var(--indigo)}
+  label{display:block;font-weight:600;font-size:13.5px;margin:12px 0 5px}
+  input[type=text],textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:14.5px;background:#fff;color:var(--ink)}
+  textarea{min-height:320px;resize:vertical;line-height:1.5}
+  input:focus,textarea:focus{outline:2px solid var(--indigo-light);border-color:var(--indigo)}
+  .row{display:grid;grid-template-columns:1.4fr 1fr;gap:12px}
+  @media(max-width:560px){.row{grid-template-columns:1fr}}
+  .btn{background:var(--indigo);color:#fff;border:0;font:inherit;font-weight:700;font-size:15px;padding:12px 20px;border-radius:12px;cursor:pointer;width:100%;margin-top:14px}
+  .btn:hover{background:var(--indigo-dark)}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .btn2{background:#eef0fe;color:var(--indigo-dark);border:1px solid var(--line);font:inherit;font-weight:700;font-size:14px;padding:10px 16px;border-radius:12px;cursor:pointer}
+  .btn2:hover{border-color:var(--indigo)}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+  @media(max-width:560px){.stats{grid-template-columns:repeat(2,1fr)}}
+  .stat{background:#eef0fe;border-radius:12px;padding:12px;text-align:center}
+  .stat b{display:block;font-size:22px;color:var(--indigo-dark)}
+  .stat span{font-size:12.5px;color:var(--muted);font-weight:600}
+  ul.clean{list-style:none}
+  ul.clean li{padding:8px 0 8px 26px;position:relative;border-bottom:1px solid #efedfa;font-size:14.5px}
+  ul.clean li:last-child{border-bottom:0}
+  ul.clean li::before{position:absolute;left:2px;top:8px;font-weight:800}
+  ul.decisions li::before{content:"✓";color:var(--pos)}
+  ul.risks li::before{content:"!";color:var(--neg)}
+  ul.questions li::before{content:"?";color:var(--amber)}
+  ul.summary li::before{content:"•";color:var(--indigo)}
+  .empty{color:var(--muted);font-size:14px;padding:6px 0}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{text-align:left;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding:8px 6px;border-bottom:2px solid var(--line)}
+  td{padding:9px 6px;border-bottom:1px solid #efedfa;vertical-align:top}
+  tr.done td.task{text-decoration:line-through;color:var(--muted)}
+  .badge{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap}
+  .b-high{background:var(--neg-bg);color:var(--neg)}
+  .b-medium{background:var(--mid-bg);color:var(--mid)}
+  .b-low{background:var(--pos-bg);color:var(--pos)}
+  .why{color:var(--muted);font-size:12.5px}
+  .owner{font-weight:700;white-space:nowrap}
+  .unassigned{color:var(--neg);font-weight:700}
+  .note{background:var(--amber-bg);color:#78350f;border-radius:12px;padding:12px 14px;font-size:13.5px;margin-bottom:20px}
+  footer{padding:8px 20px 34px;color:var(--muted);font-size:14px;text-align:center}
+  footer a{color:var(--indigo-dark);font-weight:600}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(80px);background:var(--ink);color:#fff;padding:11px 20px;border-radius:999px;font-weight:600;font-size:14px;transition:transform .25s;z-index:9}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap brand">
+    <div class="logo" aria-hidden="true">
+      <svg width="32" height="32" viewBox="0 0 64 64"><rect x="14" y="10" width="36" height="44" rx="4" fill="#fff"/><rect x="20" y="20" width="24" height="4" rx="2" fill="#4f46e5"/><rect x="20" y="29" width="24" height="4" rx="2" fill="#a5b4fc"/><path d="M20 42l5 5 10-11" stroke="#16a34a" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div>
+      <h1>AI Meeting Notes → Action Items</h1>
+      <p class="subtitle">Raw notes in — summary, decisions, owners and deadlines out. English + Banglish cues.</p>
+    </div>
+    <span class="demo-badge">Demo · sample data labelled</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="note"><strong>Honest label:</strong> this demo is <strong>rule-based extraction that runs entirely in your browser</strong> — no LLM, no server, nothing you paste is uploaded. It looks for decision / action / deadline cues (including Banglish ones like <em>siddhanto</em>, <em>korbe</em>, <em>dayitto</em>) and shows <em>why</em> each item was flagged, so you can check its work. A production version would put a speech-to-text + LLM layer in front of the same output shape.</div>
+
+  <div class="layout">
+    <section class="card" aria-label="Meeting notes input">
+      <h2>1 · Paste your meeting notes</h2>
+      <p class="hint">Plain notes or a transcript both work. Lines like <code>Name: ...</code> help it find owners. Or start from a labelled sample:</p>
+      <div class="chips" id="samples"></div>
+      <div class="row">
+        <div>
+          <label for="title">Meeting title</label>
+          <input type="text" id="title" value="">
+        </div>
+        <div>
+          <label for="mdate">Meeting date</label>
+          <input type="text" id="mdate" value="">
+        </div>
+      </div>
+      <label for="notes">Notes / transcript</label>
+      <textarea id="notes" spellcheck="false"></textarea>
+      <button class="btn" id="analyze">Extract summary &amp; action items</button>
+      <p class="hint" style="margin-top:10px">Tip: phrases like “<em>Rahim will send… by Friday</em>”, “<em>Action: …</em>”, “<em>We decided…</em>” and “<em>dayitto Karim-er</em>” are picked up best.</p>
+    </section>
+
+    <section aria-label="Extracted results">
+      <div class="card">
+        <h2>2 · What the meeting produced</h2>
+        <div class="stats">
+          <div class="stat"><b id="st-actions">–</b><span>action items</span></div>
+          <div class="stat"><b id="st-decisions">–</b><span>decisions</span></div>
+          <div class="stat"><b id="st-people">–</b><span>people mentioned</span></div>
+          <div class="stat"><b id="st-words">–</b><span>words read</span></div>
+        </div>
+        <h2 style="font-size:15px">Summary <span class="why">(extractive — the most central sentences, verbatim)</span></h2>
+        <ul class="clean summary" id="summary"></ul>
+      </div>
+
+      <div class="card">
+        <h2>Action items</h2>
+        <p class="hint">Tick items off as they get done. “Why flagged” shows the exact cue that matched.</p>
+        <div id="actions"></div>
+        <div class="btn-row">
+          <button class="btn2" id="copy">Copy as Markdown</button>
+          <button class="btn2" id="download">Download .md</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Decisions</h2>
+        <ul class="clean decisions" id="decisions"></ul>
+      </div>
+
+      <div class="card">
+        <h2>Risks &amp; blockers</h2>
+        <ul class="clean risks" id="risks"></ul>
+        <h2 style="margin-top:16px">Open questions</h2>
+        <ul class="clean questions" id="questions"></ul>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  Built by <a href="https://yeasinahammed.com">Yeasin Ahammed</a> — Product Manager (fintech &amp; logistics), Dhaka ·
+  <a href="https://github.com/MrProbeM/ai-meeting-notes">Source on GitHub</a><br>
+  Part of AI Projects Week (13–19 December 2026): one AI project shipped to GitHub every day. Sample meetings are invented and labelled; no real meeting data is in this page.
+</footer>
+<div class="toast" id="toast">Copied</div>
+
+<script>
+"use strict";
+/* ---------- core extraction (pure functions, testable) ---------- */
+var STOP = {};
+("the a an and or of to in for on with is are was were be been it this that we i you he she they our your their will would can could should have has had do does did not no yes so but if then than as at by from about into over after before more most other some such only also very just").split(" ").forEach(function(w){STOP[w]=1;});
+
+var DECISION_RE = /\b(decided|decision|agreed|we will go with|go with|finali[sz]ed|approved|confirmed|siddhanto|thik holo|final holo|raj[iy] holam)\b/i;
+var ACTION_CUE_RE = /\b(action item|action:|todo|to-do|task:|follow[- ]?up|next step)\b/i;
+var RISK_RE = /\b(risk|blocker|blocked|delay(ed)?|concern|issue|problem|dependency|waiting on|atke|somossa|jhamela)\b/i;
+var QUESTION_CUE_RE = /\b(open question|question:|tbd|to be decided|need to decide|decide korte hobe)\b/i;
+var WILL_RE = /^([A-Z][a-z]+(?: [A-Z][a-z]+)?)\s+(will|needs to|has to|should|must|korbe|debe|pathabe|banabe|janabe)\b/;
+var SELF_WILL_RE = /\bI (will|'ll|need to|have to)\b/i;
+var ASSIGN_RE = /\b(?:assigned to|owner:?|dayitto)\s+([A-Z][a-z]+(?: [A-Z][a-z]+)?)/i;
+var DAYITTO_RE = /\bdayitto\s+([A-Z][a-z]+)(?:-er|'s)?\b/i;
+var MENTION_RE = /@([A-Z][a-z]+)/;
+var DEADLINE_RE = /\b(?:(?:by|before|deadline:?|due:?|shesh tarikh:?)\s+((?:today|tomorrow|eod|end of (?:the )?day|end of (?:the )?week|next week|this week|monday|tuesday|wednesday|thursday|friday|saturday|sunday|kalke|ajke|agami kal|shukrobar|shonibar|robibar|sombar|mongolbar|budhbar|brihoshpotibar)(?:\s+(?:morning|evening|night|dupur|bikal|shokal))?|\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}|\d{1,2}[\/-]\d{1,2}(?:[\/-]\d{2,4})?)|within\s+(\d+\s+days?)|(next week|tomorrow|kalke))\b/i;
+var NOT_SPEAKER_RE = /^(action( item)?|todo|to-do|task|decision|decided|note|deadline|owner|question|open question|risk|follow[- ]?up|low priority|high priority|summary)$/i;
+var HIGH_RE = /\b(urgent|asap|critical|high priority|immediately|joldi|ekhoni)\b/i;
+var LOW_RE = /\b(low priority|nice to have|when possible|pore holeo hobe)\b/i;
+
+function splitSentences(text){
+  var out = [];
+  text.split(/\n+/).forEach(function(line){
+    line = line.trim().replace(/^[-*•\d.)\s]+/, "");
+    if(!line) return;
+    var speaker = null, body = line;
+    var m = line.match(/^([A-Z][A-Za-z .'-]{1,30}):\s*(.+)$/);
+    if(m){
+      var cand = m[1].trim();
+      var capWords = cand.split(/\s+/).every(function(w){return /^[A-Z]/.test(w);});
+      if(capWords && cand.split(/\s+/).length <= 3 && !NOT_SPEAKER_RE.test(cand)){
+        speaker = cand; body = m[2].trim();
+      }
+    }
+    body.split(/(?<=[.!?])\s+(?=[A-Z0-9@])/).forEach(function(s){
+      s = s.trim();
+      if(s.length > 2) out.push({text:s, speaker:speaker});
+    });
+  });
+  return out;
+}
+
+function cleanTask(s){
+  return s.replace(/^(action item|action|todo|to-do|task|next step|follow[- ]?up)\s*:\s*/i,"")
+          .replace(/\s+/g," ").trim()
+          .replace(/[.\s]+$/,"");
+}
+
+function extract(notes){
+  var sentences = splitSentences(notes);
+  var decisions=[], actions=[], risks=[], questions=[], people={}, seen={};
+  sentences.forEach(function(s){
+    if(s.speaker) people[s.speaker]=1;
+    var t = s.text;
+    var isQ = /\?\s*$/.test(t) || QUESTION_CUE_RE.test(t);
+    if(isQ){ questions.push(t); return; }
+    if(DECISION_RE.test(t)) decisions.push({text:cleanTask(t), why:"decision cue: “"+t.match(DECISION_RE)[0]+"”"});
+    if(RISK_RE.test(t)) risks.push(t);
+
+    var owner=null, why=null;
+    var probe = t.replace(/^(action item|action|todo|to-do|task|next step|follow[- ]?up|low priority|high priority|urgent)\s*:\s*/i,"");
+    var mWill = probe.match(WILL_RE);
+    var mAssign = t.match(ASSIGN_RE) || t.match(DAYITTO_RE);
+    var mMention = t.match(MENTION_RE);
+    if(ACTION_CUE_RE.test(t)){ why = "action cue: “"+t.match(ACTION_CUE_RE)[0]+"”"; }
+    if(mWill && !/^(We|It|This|That|The|Team)$/i.test(mWill[1])){
+      owner = mWill[1]; why = why || ("commitment: “"+mWill[1]+" "+mWill[2]+"”");
+    } else if(s.speaker && SELF_WILL_RE.test(t)){
+      owner = s.speaker; why = why || ("speaker commitment: “"+s.speaker+": I will…”");
+    }
+    if(mAssign){ owner = mAssign[1]; why = why || ("assigned: “"+mAssign[0]+"”"); }
+    if(mMention){ owner = owner || mMention[1]; why = why || ("mention: @"+mMention[1]); }
+    if(!why) return;
+    if(owner) people[owner]=1;
+    var dl = t.match(DEADLINE_RE);
+    var deadline = dl ? (dl[1] || (dl[2] ? "within "+dl[2] : dl[3])).replace(/\s+/g," ") : null;
+    var priority = HIGH_RE.test(t) || (deadline && /today|tomorrow|ajke|kalke|eod/i.test(deadline)) ? "High"
+                 : LOW_RE.test(t) ? "Low" : "Medium";
+    var task = cleanTask(t);
+    var key = task.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+    if(seen[key]) return; seen[key]=1;
+    actions.push({task:task, owner:owner, deadline:deadline, priority:priority, why:why, done:false});
+  });
+
+  /* extractive summary: keyword-frequency scoring, top 3 in original order */
+  var freq={};
+  sentences.forEach(function(s){
+    s.text.toLowerCase().replace(/[^a-z\s]/g," ").split(/\s+/).forEach(function(w){
+      if(w.length>3 && !STOP[w]) freq[w]=(freq[w]||0)+1;
+    });
+  });
+  var scored = sentences.map(function(s,i){
+    var words = s.text.toLowerCase().replace(/[^a-z\s]/g," ").split(/\s+/)
+      .filter(function(w){return w.length>3 && !STOP[w];});
+    var score = words.reduce(function(a,w){return a+(freq[w]||0);},0) / Math.max(1, Math.sqrt(words.length));
+    return {i:i, text:s.text, score:score, q:/\?\s*$/.test(s.text)};
+  }).filter(function(x){return !x.q && x.text.length>25;});
+  var summary = scored.slice().sort(function(a,b){return b.score-a.score;}).slice(0,3)
+    .sort(function(a,b){return a.i-b.i;}).map(function(x){return x.text;});
+
+  return {
+    summary: summary,
+    decisions: decisions,
+    actions: actions,
+    risks: risks,
+    questions: questions,
+    people: Object.keys(people),
+    words: notes.trim() ? notes.trim().split(/\s+/).length : 0
+  };
+}
+
+function toMarkdown(title, date, r){
+  var md = "# "+(title||"Meeting notes")+(date ? " — "+date : "")+"\n\n";
+  if(r.summary.length) md += "## Summary\n"+r.summary.map(function(s){return "- "+s;}).join("\n")+"\n\n";
+  if(r.decisions.length) md += "## Decisions\n"+r.decisions.map(function(d){return "- "+d.text;}).join("\n")+"\n\n";
+  md += "## Action items\n";
+  md += r.actions.length ? r.actions.map(function(a){
+    return "- ["+(a.done?"x":" ")+"] "+a.task+" — **Owner:** "+(a.owner||"Unassigned")+
+           (a.deadline ? " · **Due:** "+a.deadline : "")+" · **Priority:** "+a.priority;
+  }).join("\n")+"\n" : "- None extracted\n";
+  if(r.risks.length) md += "\n## Risks & blockers\n"+r.risks.map(function(s){return "- "+s;}).join("\n")+"\n";
+  if(r.questions.length) md += "\n## Open questions\n"+r.questions.map(function(s){return "- "+s;}).join("\n")+"\n";
+  md += "\n_Generated with the rule-based demo at https://mrprobem.github.io/ai-meeting-notes/ — check owners and deadlines before sharing._\n";
+  return md;
+}
+
+/* ---------- labelled sample meetings (invented) ---------- */
+var SAMPLES = [
+  {label:"Sample 1 · Product sync (English)", title:"Weekly product sync (sample)", date:"19 Dec 2026",
+   notes:[
+"Yeasin: Wallet cashback launch is the main topic today. Cashback abuse checks are still not finished.",
+"Nazia: We decided to launch cashback to 10 percent of users first, then expand after one week of data.",
+"Rahim: I will finish the abuse-rule dashboard by Thursday.",
+"Action: Tanvir will write the support FAQ for cashback questions by tomorrow.",
+"Masud: The settlement file from the bank is delayed again, this is a blocker for reconciliation testing.",
+"We agreed that the launch date moves to 28 December if settlement testing is not green by Monday.",
+"Yeasin: I will update the launch checklist and share it with the team by EOD.",
+"Open question: do we cap cashback per user per day, or per transaction?",
+"Khadija will confirm the legal wording for the cashback banner within 2 days, and this is urgent.",
+"Risk: if the bank file format changes again, reconciliation work slips by a week."
+   ].join("\n")},
+  {label:"Sample 2 · Ops meeting (Banglish)", title:"Truck ops weekly (sample)", date:"19 Dec 2026",
+   notes:[
+"Arif: Ajker meeting e main topic holo Dhaka-Chattogram route e truck shortage.",
+"Siddhanto holo, agami shoptaho theke peak hour e extra incentive deya hobe.",
+"Karim will call the top 20 truck owners and confirm availability by kalke dupur.",
+"Dayitto Sumon-er, se rate card update kore pathabe by shukrobar.",
+"Rina: Payment delay niye onek complaint asche, eta ekta boro somossa.",
+"Action: Rina will prepare the delayed-payment list and share it by tomorrow.",
+"Thik holo je, jara 3 din er beshi payment pay nai tader age clear kora hobe.",
+"Question: incentive er budget ki ops theke ashbe naki marketing theke?",
+"Hasan korbe driver app er notun version test, deadline shonibar."
+   ].join("\n")},
+  {label:"Sample 3 · Client call (English)", title:"Client onboarding call (sample)", date:"18 Dec 2026",
+   notes:[
+"Client wants the merchant dashboard live before the Eid campaign.",
+"We confirmed that reporting will be daily, not weekly, for the first month.",
+"Sara will send the API credentials and sandbox access by Friday.",
+"Action item: Imran to draft the onboarding checklist, assigned to Imran, due 24 Dec.",
+"The client's finance team is waiting on our settlement report format, that dependency could delay sign-off.",
+"Decided: pilot starts with 50 merchants in Dhaka, then Chattogram in phase two.",
+"Who approves the final pricing from the client side?",
+"Follow up: Yeasin will schedule the pilot kickoff call next week.",
+"Low priority: Sara will also collect logo files for the dashboard when possible."
+   ].join("\n")}
+];
+
+/* ---------- UI ---------- */
+if (typeof document !== "undefined") {
+  var $ = function(id){return document.getElementById(id);};
+  var current = null;
+  var esc = function(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});};
+
+  SAMPLES.forEach(function(s,i){
+    var b=document.createElement("button");
+    b.className="chip"+(i===0?" active":""); b.textContent=s.label; b.type="button";
+    b.onclick=function(){
+      document.querySelectorAll(".chip").forEach(function(c){c.classList.remove("active");});
+      b.classList.add("active");
+      $("title").value=s.title; $("mdate").value=s.date; $("notes").value=s.notes;
+      run();
+    };
+    $("samples").appendChild(b);
+  });
+
+  function list(el, items, render){
+    el.innerHTML = items.length ? items.map(render).join("")
+      : '<li class="empty" style="padding-left:0">Nothing found — try adding clearer cues (see the tip on the left).</li>';
+  }
+
+  function run(){
+    current = extract($("notes").value);
+    var r = current;
+    $("st-actions").textContent = r.actions.length;
+    $("st-decisions").textContent = r.decisions.length;
+    $("st-people").textContent = r.people.length;
+    $("st-words").textContent = r.words;
+    list($("summary"), r.summary, function(s){return "<li>"+esc(s)+"</li>";});
+    list($("decisions"), r.decisions, function(d){return "<li>"+esc(d.text)+'<br><span class="why">Why flagged: '+esc(d.why)+"</span></li>";});
+    list($("risks"), r.risks, function(s){return "<li>"+esc(s)+"</li>";});
+    list($("questions"), r.questions, function(s){return "<li>"+esc(s)+"</li>";});
+    if(!r.actions.length){
+      $("actions").innerHTML = '<p class="empty">No action items found. Try lines like “Rahim will send the report by Friday” or “Action: …”.</p>';
+      return;
+    }
+    var html = "<table><thead><tr><th></th><th>Task</th><th>Owner</th><th>Due</th><th>Priority</th></tr></thead><tbody>";
+    r.actions.forEach(function(a,i){
+      html += '<tr data-i="'+i+'"'+(a.done?' class="done"':"")+">"
+        + '<td><input type="checkbox" data-i="'+i+'"'+(a.done?" checked":"")+' aria-label="Mark done"></td>'
+        + '<td class="task">'+esc(a.task)+'<br><span class="why">Why flagged: '+esc(a.why)+"</span></td>"
+        + "<td>"+(a.owner?'<span class="owner">'+esc(a.owner)+"</span>":'<span class="unassigned">Unassigned</span>')+"</td>"
+        + "<td>"+(a.deadline?esc(a.deadline):"—")+"</td>"
+        + '<td><span class="badge b-'+a.priority.toLowerCase()+'">'+a.priority+"</span></td></tr>";
+    });
+    $("actions").innerHTML = html + "</tbody></table>";
+    $("actions").querySelectorAll("input[type=checkbox]").forEach(function(cb){
+      cb.onchange=function(){
+        current.actions[+cb.dataset.i].done = cb.checked;
+        cb.closest("tr").classList.toggle("done", cb.checked);
+      };
+    });
+  }
+
+  function toast(msg){
+    var t=$("toast"); t.textContent=msg; t.classList.add("show");
+    setTimeout(function(){t.classList.remove("show");},1800);
+  }
+  $("analyze").onclick = run;
+  $("copy").onclick = function(){
+    if(!current) run();
+    var md = toMarkdown($("title").value, $("mdate").value, current);
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(md).then(function(){toast("Markdown copied");},
+        function(){toast("Copy failed — use Download instead");});
+    } else toast("Copy not available — use Download instead");
+  };
+  $("download").onclick = function(){
+    if(!current) run();
+    var md = toMarkdown($("title").value, $("mdate").value, current);
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([md],{type:"text/markdown"}));
+    a.download = "meeting-action-items.md";
+    a.click(); URL.revokeObjectURL(a.href);
+    toast("Downloaded meeting-action-items.md");
+  };
+
+  $("title").value = SAMPLES[0].title;
+  $("mdate").value = SAMPLES[0].date;
+  $("notes").value = SAMPLES[0].notes;
+  run();
+}
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {extract:extract, toMarkdown:toMarkdown, SAMPLES:SAMPLES};
+}
+</script>
+</body>
+</html>
