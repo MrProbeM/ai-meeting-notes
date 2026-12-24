@@ -38,8 +38,16 @@ are exactly where the commitments hide.
   nothing is paraphrased into something nobody said.
 - **"Why flagged" on every item** — the exact cue that matched, so a human
   can audit the extraction in seconds.
+- **Action items by owner** — the same items grouped under each owner,
+  soonest due first (deadlines stay as written; sorting is a rough
+  sooner/later ranking, not calendar resolution), with the Unassigned
+  group last. Items missing an owner or a due date get a visible
+  "⚠ needs owner / needs due date" flag plus a before-sharing count,
+  and the grouped checklist can be copied as plain text to send each
+  person their list.
 - **Checkboxes + Markdown export** (copy or download `.md`) with owners,
-  due dates and priorities, ready to paste into Jira/Notion/Slack.
+  due dates and priorities — including the by-owner grouping — ready to
+  paste into Jira/Notion/Slack.
 
 ## How it works
 

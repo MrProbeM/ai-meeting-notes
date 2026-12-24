@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AI Meeting Notes → Action Items (Demo)</title>
-<meta name="description" content="Paste raw meeting notes and get a summary, decisions, action items with owners and deadlines, risks and open questions. Rule-based demo with labelled sample data by Yeasin Ahammed — runs in your browser, nothing is uploaded.">
+<meta name="description" content="Paste raw meeting notes and get a summary, decisions, action items with owners and deadlines grouped by owner, risks and open questions. Rule-based demo with labelled sample data by Yeasin Ahammed — runs in your browser, nothing is uploaded.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%234f46e5'/%3E%3Crect x='14' y='10' width='36' height='44' rx='4' fill='%23fff'/%3E%3Crect x='20' y='20' width='24' height='4' rx='2' fill='%234f46e5'/%3E%3Crect x='20' y='29' width='24' height='4' rx='2' fill='%23a5b4fc'/%3E%3Cpath d='M20 42l5 5 10-11' stroke='%2316a34a' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <!-- Google Analytics -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-ZR10JV6SPK"></script>
@@ -77,6 +77,20 @@
   .why{color:var(--muted);font-size:12.5px}
   .owner{font-weight:700;white-space:nowrap}
   .unassigned{color:var(--neg);font-weight:700}
+  .owner-group{border:1px solid #efedfa;border-radius:12px;padding:12px 14px;margin-bottom:12px}
+  .owner-group:last-child{margin-bottom:0}
+  .owner-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+  .owner-head b{color:var(--indigo-dark);font-size:15px}
+  .owner-head .count{background:var(--indigo-light);color:var(--indigo-dark);font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px}
+  ul.owner-items{list-style:none}
+  ul.owner-items li{padding:6px 0 6px 24px;position:relative;border-bottom:1px solid #efedfa;font-size:14.5px}
+  ul.owner-items li:last-child{border-bottom:0}
+  ul.owner-items li::before{content:"☐";position:absolute;left:2px;top:6px;color:var(--indigo)}
+  ul.owner-items li.done{text-decoration:line-through;color:var(--muted)}
+  ul.owner-items li.done::before{content:"☑";color:var(--pos)}
+  .b-flag{background:var(--amber-bg);color:var(--amber)}
+  .b-due{background:#eef0fe;color:var(--indigo-dark)}
+  .needs-line{font-weight:700;color:var(--amber)}
   .note{background:var(--amber-bg);color:#78350f;border-radius:12px;padding:12px 14px;font-size:13.5px;margin-bottom:20px}
   footer{padding:8px 20px 34px;color:var(--muted);font-size:14px;text-align:center}
   footer a{color:var(--indigo-dark);font-weight:600}
@@ -146,6 +160,16 @@
       </div>
 
       <div class="card">
+        <h2>Action items by owner</h2>
+        <p class="hint">The same items grouped by who owns them, soonest due first, so each person can see their list at a glance. Items with no owner or no due date are flagged instead of hidden.</p>
+        <p class="hint" id="needs-line"></p>
+        <div id="by-owner"></div>
+        <div class="btn-row">
+          <button class="btn2" id="copy-by-owner">Copy checklist by owner</button>
+        </div>
+      </div>
+
+      <div class="card">
         <h2>Decisions</h2>
         <ul class="clean decisions" id="decisions"></ul>
       </div>
@@ -174,7 +198,9 @@ var STOP = {};
 ("the a an and or of to in for on with is are was were be been it this that we i you he she they our your their will would can could should have has had do does did not no yes so but if then than as at by from about into over after before more most other some such only also very just").split(" ").forEach(function(w){STOP[w]=1;});
 
 var DECISION_RE = /\b(decided|decision|agreed|we will go with|go with|finali[sz]ed|approved|confirmed|siddhanto|thik holo|final holo|raj[iy] holam)\b/i;
-var ACTION_CUE_RE = /\b(action item|action:|todo|to-do|task:|follow[- ]?up|next step)\b/i;
+/* "Action:" / "Task:" need their own branch: \b after a colon never
+   matches before a space, so ownerless "Action: ..." lines were missed. */
+var ACTION_CUE_RE = /(?:\b(action item|todo|to-do|follow[- ]?up|next step)\b|\b(action|task):)/i;
 var RISK_RE = /\b(risk|blocker|blocked|delay(ed)?|concern|issue|problem|dependency|waiting on|atke|somossa|jhamela)\b/i;
 var QUESTION_CUE_RE = /\b(open question|question:|tbd|to be decided|need to decide|decide korte hobe)\b/i;
 var WILL_RE = /^([A-Z][a-z]+(?: [A-Z][a-z]+)?)\s+(will|needs to|has to|should|must|korbe|debe|pathabe|banabe|janabe)\b/;
@@ -278,6 +304,95 @@ function extract(notes){
   };
 }
 
+/* Rough due-date ordering for sorting only. Deadlines stay as written in
+   the notes ("by Friday", "kalke dupur"); this never resolves them to
+   calendar dates, it just puts sooner-sounding ones first. */
+var WEEKDAY_RANK = {monday:2, sombar:2, tuesday:3, mongolbar:3, wednesday:4, budhbar:4,
+  thursday:5, brihoshpotibar:5, friday:6, shukrobar:6, saturday:7, shonibar:7, sunday:8, robibar:8};
+var MONTH_RANK = {jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+function deadlineRank(deadline){
+  if(!deadline) return 9999; /* no due date sorts last */
+  var d = String(deadline).toLowerCase();
+  if(/\b(today|ajke|eod|end of (the )?day)\b/.test(d)) return 0;
+  if(/\b(tomorrow|kalke|agami kal)\b/.test(d)) return 1;
+  var within = d.match(/within\s+(\d+)\s+days?/);
+  if(within) return 1 + parseInt(within[1], 10);
+  for(var day in WEEKDAY_RANK){ if(new RegExp("\\b"+day+"\\b").test(d)) return WEEKDAY_RANK[day]; }
+  if(/\bthis week\b/.test(d)) return 8;
+  if(/\bend of (the )?week\b/.test(d)) return 8;
+  if(/\bnext week\b/.test(d)) return 9;
+  var dm = d.match(/\b(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/);
+  if(dm) return 100 + MONTH_RANK[dm[2]]*31 + parseInt(dm[1], 10);
+  var md = d.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{1,2})\b/);
+  if(md) return 100 + MONTH_RANK[md[1]]*31 + parseInt(md[2], 10);
+  var num = d.match(/\b(\d{1,2})[\/-](\d{1,2})/);
+  if(num) return 100 + parseInt(num[2], 10)*31 + parseInt(num[1], 10);
+  return 500; /* a due date we cannot rank still beats no due date */
+}
+var PRIORITY_RANK = {High:0, Medium:1, Low:2};
+
+/* Group action items by owner. Named owners come first (soonest due
+   item first, then name); the Unassigned group always comes last so
+   ownerless items stay visible. Items inside a group sort by due
+   date, then priority, then original order. */
+function groupByOwner(actions){
+  var groups = {}, order = [];
+  (actions || []).forEach(function(a, i){
+    var key = a.owner || "Unassigned";
+    if(!groups[key]){ groups[key] = {owner:key, items:[]}; order.push(key); }
+    groups[key].items.push({action:a, index:i});
+  });
+  var out = order.map(function(k){ return groups[k]; });
+  out.forEach(function(g){
+    g.items.sort(function(x, y){
+      return deadlineRank(x.action.deadline) - deadlineRank(y.action.deadline)
+        || (PRIORITY_RANK[x.action.priority] - PRIORITY_RANK[y.action.priority])
+        || x.index - y.index;
+    });
+    g.needsDate = g.items.filter(function(it){ return !it.action.deadline; }).length;
+  });
+  out.sort(function(a, b){
+    var aUn = a.owner === "Unassigned", bUn = b.owner === "Unassigned";
+    if(aUn !== bUn) return aUn ? 1 : -1;
+    var rankDiff = deadlineRank(a.items[0].action.deadline) - deadlineRank(b.items[0].action.deadline);
+    return rankDiff || a.owner.localeCompare(b.owner);
+  });
+  return out;
+}
+
+function missingCounts(actions){
+  var list = actions || [];
+  return {
+    total: list.length,
+    needsOwner: list.filter(function(a){ return !a.owner; }).length,
+    needsDate: list.filter(function(a){ return !a.deadline; }).length
+  };
+}
+
+/* Copyable checklist grouped by owner, with missing owner/date flags. */
+function toOwnerChecklist(title, date, actions){
+  var lines = ["Action items by owner" + (title ? " — " + title : "") + (date ? " (" + date + ")" : "")];
+  var groups = groupByOwner(actions);
+  if(!groups.length){ lines.push("", "No action items extracted."); return lines.join("\n") + "\n"; }
+  groups.forEach(function(g){
+    lines.push("", g.owner + " (" + g.items.length + (g.items.length === 1 ? " item" : " items") + "):");
+    g.items.forEach(function(it){
+      var a = it.action, flags = [];
+      if(!a.owner) flags.push("⚠ needs owner");
+      if(!a.deadline) flags.push("⚠ needs due date");
+      lines.push("- [" + (a.done ? "x" : " ") + "] " + a.task
+        + (a.deadline ? " (due: " + a.deadline + ")" : "")
+        + " · " + a.priority + " priority"
+        + (flags.length ? " · " + flags.join(" · ") : ""));
+    });
+  });
+  var m = missingCounts(actions);
+  if(m.needsOwner || m.needsDate){
+    lines.push("", "Before sharing: " + m.needsOwner + " item(s) need an owner, " + m.needsDate + " item(s) need a due date.");
+  }
+  return lines.join("\n") + "\n";
+}
+
 function toMarkdown(title, date, r){
   var md = "# "+(title||"Meeting notes")+(date ? " — "+date : "")+"\n\n";
   if(r.summary.length) md += "## Summary\n"+r.summary.map(function(s){return "- "+s;}).join("\n")+"\n\n";
@@ -287,6 +402,18 @@ function toMarkdown(title, date, r){
     return "- ["+(a.done?"x":" ")+"] "+a.task+" — **Owner:** "+(a.owner||"Unassigned")+
            (a.deadline ? " · **Due:** "+a.deadline : "")+" · **Priority:** "+a.priority;
   }).join("\n")+"\n" : "- None extracted\n";
+  if(r.actions.length){
+    md += "\n## Action items by owner\n";
+    groupByOwner(r.actions).forEach(function(g){
+      md += "\n### "+g.owner+"\n"+g.items.map(function(it){
+        var a = it.action, flags = [];
+        if(!a.owner) flags.push("⚠ needs owner");
+        if(!a.deadline) flags.push("⚠ needs due date");
+        return "- ["+(a.done?"x":" ")+"] "+a.task+(a.deadline ? " (due: "+a.deadline+")" : "")
+          +" · "+a.priority+" priority"+(flags.length ? " · "+flags.join(" · ") : "");
+      }).join("\n")+"\n";
+    });
+  }
   if(r.risks.length) md += "\n## Risks & blockers\n"+r.risks.map(function(s){return "- "+s;}).join("\n")+"\n";
   if(r.questions.length) md += "\n## Open questions\n"+r.questions.map(function(s){return "- "+s;}).join("\n")+"\n";
   md += "\n_Generated with the rule-based demo at https://mrprobem.github.io/ai-meeting-notes/ — check owners and deadlines before sharing._\n";
@@ -368,6 +495,7 @@ if (typeof document !== "undefined") {
     list($("decisions"), r.decisions, function(d){return "<li>"+esc(d.text)+'<br><span class="why">Why flagged: '+esc(d.why)+"</span></li>";});
     list($("risks"), r.risks, function(s){return "<li>"+esc(s)+"</li>";});
     list($("questions"), r.questions, function(s){return "<li>"+esc(s)+"</li>";});
+    renderByOwner(r);
     if(!r.actions.length){
       $("actions").innerHTML = '<p class="empty">No action items found. Try lines like “Rahim will send the report by Friday” or “Action: …”.</p>';
       return;
@@ -386,8 +514,37 @@ if (typeof document !== "undefined") {
       cb.onchange=function(){
         current.actions[+cb.dataset.i].done = cb.checked;
         cb.closest("tr").classList.toggle("done", cb.checked);
+        renderByOwner(current);
       };
     });
+  }
+
+  function renderByOwner(r){
+    var m = missingCounts(r.actions);
+    $("needs-line").innerHTML = !m.total ? ""
+      : (m.needsOwner || m.needsDate)
+        ? '<span class="needs-line">Before sharing:</span> '+m.needsOwner+" of "+m.total+" item(s) need an owner · "+m.needsDate+" need a due date."
+        : "Every item has an owner and a due date. Nice meeting.";
+    if(!r.actions.length){
+      $("by-owner").innerHTML = '<p class="empty">Nothing to group yet — extract action items first.</p>';
+      return;
+    }
+    $("by-owner").innerHTML = groupByOwner(r.actions).map(function(g){
+      var head = '<div class="owner-head"><b>'+(g.owner==="Unassigned"
+          ? '<span class="unassigned">Unassigned</span>' : esc(g.owner))+"</b>"
+        + '<span class="count">'+g.items.length+(g.items.length===1?" item":" items")+"</span>"
+        + (g.owner==="Unassigned" ? '<span class="badge b-flag">⚠ needs owner</span>' : "")
+        + (g.needsDate ? '<span class="badge b-flag">⚠ '+g.needsDate+" need"+(g.needsDate===1?"s":"")+" a due date</span>" : "")
+        + "</div>";
+      var items = '<ul class="owner-items">'+g.items.map(function(it){
+        var a = it.action;
+        return '<li'+(a.done?' class="done"':"")+">"+esc(a.task)+" "
+          + (a.deadline ? '<span class="badge b-due">due: '+esc(a.deadline)+"</span>"
+                        : '<span class="badge b-flag">⚠ needs due date</span>')
+          + ' <span class="badge b-'+a.priority.toLowerCase()+'">'+a.priority+"</span></li>";
+      }).join("")+"</ul>";
+      return '<div class="owner-group">'+head+items+"</div>";
+    }).join("");
   }
 
   function toast(msg){
@@ -400,6 +557,14 @@ if (typeof document !== "undefined") {
     var md = toMarkdown($("title").value, $("mdate").value, current);
     if(navigator.clipboard && navigator.clipboard.writeText){
       navigator.clipboard.writeText(md).then(function(){toast("Markdown copied");},
+        function(){toast("Copy failed — use Download instead");});
+    } else toast("Copy not available — use Download instead");
+  };
+  $("copy-by-owner").onclick = function(){
+    if(!current) run();
+    var text = toOwnerChecklist($("title").value, $("mdate").value, current.actions);
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){toast("Checklist by owner copied");},
         function(){toast("Copy failed — use Download instead");});
     } else toast("Copy not available — use Download instead");
   };
@@ -419,7 +584,9 @@ if (typeof document !== "undefined") {
   run();
 }
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = {extract:extract, toMarkdown:toMarkdown, SAMPLES:SAMPLES};
+  module.exports = {extract:extract, toMarkdown:toMarkdown, SAMPLES:SAMPLES,
+    groupByOwner:groupByOwner, missingCounts:missingCounts,
+    toOwnerChecklist:toOwnerChecklist, deadlineRank:deadlineRank};
 }
 </script>
 </body>
